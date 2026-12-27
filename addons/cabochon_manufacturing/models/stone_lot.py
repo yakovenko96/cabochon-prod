@@ -21,6 +21,8 @@ class CabochonStoneLot(models.Model):
     name = fields.Char(string="ID мешка", default="Новый", required=True, copy=False, tracking=True)
     barcode = fields.Char(string="Штрихкод/QR", copy=False, readonly=True, index=True)
     parent_id = fields.Many2one("cabochon.stone.lot", string="Исходный мешок", ondelete="restrict", index=True)
+    consolidated_into_id = fields.Many2one("cabochon.stone.lot", string="Остаток объединен в позицию", ondelete="restrict", readonly=True, copy=False, index=True)
+    consolidated_lot_ids = fields.One2many("cabochon.stone.lot", "consolidated_into_id", string="Объединенные мешки", readonly=True)
     reserved_request_id = fields.Many2one("cabochon.production.request", string="Резерв заявки", readonly=True, index=True, ondelete="restrict", copy=False)
     is_finished_stock = fields.Boolean(compute="_compute_is_finished_stock", store=True)
 
@@ -152,8 +154,8 @@ class CabochonStoneLot(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if not is_internal(self.env, "cabochon_inventory_movement") and any(vals.get("reserved_request_id") for vals in vals_list):
-            raise UserError("Резерв устанавливается только заявкой.")
+        if not is_internal(self.env, "cabochon_inventory_movement") and any(vals.get("reserved_request_id") or vals.get("consolidated_into_id") for vals in vals_list):
+            raise UserError("Резерв и связь объединения устанавливаются только соответствующей операцией учета.")
         sequence = self.env["ir.sequence"]
         for vals in vals_list:
             self._sync_extraction_year_values(vals)
@@ -179,6 +181,7 @@ class CabochonStoneLot(models.Model):
         ):
             raise UserError("Менеджер готового склада может менять в складской позиции только эталонный вес.")
         protected_fields = {
+            "consolidated_into_id",
             "reserved_request_id",
             "barcode",
             "parent_id",

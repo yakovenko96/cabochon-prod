@@ -40,5 +40,7 @@ jobs:
       PASSWORD: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
+      - name: Upgrade preservation guard
+        run: python3 -m unittest discover -s scripts/tests -v
       - name: Clean install, regression, smoke and concurrency
         run: python3 scripts/run_odoo_tests.py
